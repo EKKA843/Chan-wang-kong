@@ -1,0 +1,5 @@
+{
+  "watch": ["src", ".env"],
+  "ext": "js,json,sql,env",
+  "exec": "node --env-file-if-exists=.env src/index.js"
+}

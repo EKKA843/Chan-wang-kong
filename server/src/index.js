@@ -1,0 +1,64 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import cors from 'cors';
+import express from 'express';
+import multer from 'multer';
+import { config } from './config.js';
+import { clerk } from './middleware/auth.js';
+import { initRealtime } from './realtime.js';
+import addressRoutes from './routes/addresses.js';
+import adminRoutes from './routes/admin.js';
+import adminChatRoutes from './routes/adminChat.js';
+import chatRoutes from './routes/chat.js';
+import orderRoutes from './routes/orders.js';
+import publicRoutes from './routes/public.js';
+import { expireStaleOrders } from './services/orders.js';
+import { backfillSellers } from './services/sellers.js';
+
+const app = express();
+
+app.use(cors({ origin: config.clientOrigin }));
+app.use(express.json({ limit: '100kb' }));
+
+// เปิดเฉพาะรูปสินค้าเป็น public — สลิปต้องดึงผ่าน /api/orders/:id/slip
+app.use('/uploads/products', express.static(path.join(config.paths.uploads, 'products'), { maxAge: '7d' }));
+app.use('/uploads/avatars', express.static(path.join(config.paths.uploads, 'avatars'), { maxAge: '7d' }));
+
+app.use('/api', clerk);
+app.use('/api', publicRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/addresses', addressRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/admin/chat', adminChatRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api', (_req, res) => res.status(404).json({ error: 'ไม่พบ endpoint' }));
+
+// production: เสิร์ฟไฟล์ React ที่ build แล้วจาก server ตัวเดียว
+if (fs.existsSync(config.paths.clientDist)) {
+  app.use(express.static(config.paths.clientDist));
+  app.get('/{*splat}', (_req, res) => res.sendFile(path.join(config.paths.clientDist, 'index.html')));
+}
+
+app.use((err, _req, res, _next) => {
+  if (err instanceof multer.MulterError) {
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'ไฟล์ใหญ่เกิน 5MB' : 'อัปโหลดไฟล์ไม่สำเร็จ';
+    return res.status(400).json({ error: message });
+  }
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  if (status >= 500) return res.status(status).json({ error: 'เกิดข้อผิดพลาดในระบบ' });
+  res.status(status).json({ error: err.message, ...err.extra });
+});
+
+backfillSellers().catch((err) => console.error('สร้างโปรไฟล์ผู้ขายไม่สำเร็จ', err));
+expireStaleOrders();
+setInterval(expireStaleOrders, 60_000);
+
+const server = app.listen(config.port, () => {
+  console.log(`API พร้อมใช้งานที่ http://localhost:${config.port}`);
+  if (!config.promptpay.id) console.warn('⚠ ยังไม่ได้ตั้งค่า PROMPTPAY_ID — จะสร้าง QR ไม่ได้');
+  if (!config.adminUserIds.length) console.warn('⚠ ยังไม่ได้ตั้งค่า ADMIN_USER_IDS — จะเข้าหน้าผู้ขายไม่ได้');
+});
+
+// แชทแบบ realtime ใช้พอร์ตเดียวกับ API (path /socket.io)
+initRealtime(server);

@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #eff0f3;
+  --color-ink: #0d0d0d;
+  --color-body: #2a2a2a;
+  --color-accent: #ff8e3c;
+  --color-paper: #fffffe;
+  --color-pink: #d9376e;
+  --color-muted: #6b6b70;
+  --color-line: #d7d8dd;
+
+  --font-sans: 'IBM Plex Sans Thai', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bai Jamjuree', 'IBM Plex Sans Thai', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --shadow-hard: 3px 3px 0 0 #0d0d0d;
+  --shadow-hard-lg: 5px 5px 0 0 #0d0d0d;
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-body);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: var(--color-ink);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* กล่องหลักของทั้งเว็บ: ขอบดำ + เงาแข็ง แบบงานพิมพ์ */
+  .card {
+    @apply rounded-xl border-2 border-ink bg-paper;
+  }
+  .card-shadow {
+    @apply rounded-xl border-2 border-ink bg-paper shadow-hard;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .input {
+    @apply w-full rounded-lg border-2 border-ink bg-paper px-3 py-2.5 text-ink outline-none transition placeholder:text-muted/70 focus:shadow-hard;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border-2 border-ink px-3 py-1 text-sm font-medium transition;
+  }
+}
