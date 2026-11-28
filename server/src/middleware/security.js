@@ -1,4 +1,4 @@
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { config } from '../config.js';
 
@@ -56,20 +56,23 @@ export const securityHeaders = helmet({
 
 const tooMany = (message) => (_req, res) => res.status(429).json({ error: message });
 
+// IP จริงของผู้ใช้: หลัง Cloudflare ใช้ CF-Connecting-IP (ไม่งั้นทุกคนจะเป็น IP ของ Cloudflare)
+// ipKeyGenerator จัดกลุ่ม IPv6 เป็นช่วง /56 กันการเปลี่ยน IP หนี limit
+const clientKey = (req) =>
+  ipKeyGenerator((config.behindCloudflare && req.headers['cf-connecting-ip']) || req.ip);
+
+const limiter = (windowMs, limit, message) =>
+  rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: clientKey,
+    handler: tooMany(message),
+  });
+
 // ค่าทั่วไปของ API: 300 คำขอ / นาที / IP (หน้าเว็บปกติใช้ไม่ถึง 20)
-export const apiLimiter = rateLimit({
-  windowMs: 60_000,
-  limit: 300,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: tooMany('มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่'),
-});
+export const apiLimiter = limiter(60_000, 300, 'มีคำขอมากเกินไป กรุณารอสักครู่แล้วลองใหม่');
 
 // การกระทำที่หนัก (สร้างออเดอร์, อัปโหลดไฟล์): 20 ครั้ง / 10 นาที / IP
-export const strictLimiter = rateLimit({
-  windowMs: 10 * 60_000,
-  limit: 20,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: tooMany('ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่'),
-});
+export const strictLimiter = limiter(10 * 60_000, 20, 'ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่');

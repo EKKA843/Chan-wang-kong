@@ -7,14 +7,14 @@ import { badRequest } from '../utils/http.js';
 
 /**
  * Web Push: แจ้งเตือนบนมือถือ/คอมแม้ปิดแท็บ (ไม่ต้องสมัครบริการภายนอก)
- * ใช้กุญแจ VAPID — ถ้าไม่ได้ตั้งใน .env จะสร้างให้ครั้งแรกแล้วเก็บไว้ที่ data/vapid.json
+ * ใช้กุญแจ VAPID — ถ้าไม่ได้ตั้งใน .env จะสร้างให้ครั้งแรกแล้วเก็บไว้ที่โฟลเดอร์ข้อมูล (data/vapid.json)
  * (ห้ามเปลี่ยนกุญแจภายหลัง ไม่งั้นอุปกรณ์ที่สมัครไว้แล้วจะใช้ไม่ได้)
  */
 function loadVapidKeys() {
   if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
     return { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
   }
-  const file = path.join(path.dirname(config.paths.db), 'vapid.json');
+  const file = path.join(config.paths.data, 'vapid.json');
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const keys = webpush.generateVAPIDKeys();
   fs.writeFileSync(file, JSON.stringify(keys, null, 2));

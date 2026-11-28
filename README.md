@@ -192,7 +192,9 @@ npm run build
 ```bash
 npm start
 ```
-ถ้ามีโฟลเดอร์ `client/dist` อยู่ Express จะเสิร์ฟไฟล์ React ให้เอง รันแค่โปรเซสเดียว ต้องใช้โฮสต์ที่มี **ดิสก์ถาวร** (VPS, Railway/Fly.io พร้อม volume) เพราะ SQLite และรูปเก็บเป็นไฟล์ — สำรอง `server/data/` และ `server/uploads/` เป็นระยะ อย่าลืมเปลี่ยน Clerk เป็น production keys
+ถ้ามีโฟลเดอร์ `client/dist` อยู่ Express จะเสิร์ฟไฟล์ React ให้เอง รันแค่โปรเซสเดียว ต้องใช้โฮสต์ที่มี **ดิสก์ถาวร** เพราะ SQLite และรูปเก็บเป็นไฟล์ (ตั้ง `DATA_DIR` หรือใช้ volume ของ Railway)
+
+**ขึ้นเว็บจริงบน Railway + Cloudflare + Clerk: ดูคู่มือทีละขั้นที่ [docs/DEPLOY.md](docs/DEPLOY.md)**
 
 ## ต่อยอด
 

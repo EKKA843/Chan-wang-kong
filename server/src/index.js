@@ -4,6 +4,7 @@ import cors from 'cors';
 import express from 'express';
 import multer from 'multer';
 import { config } from './config.js';
+import { db } from './db/index.js';
 import { clerk } from './middleware/auth.js';
 import { apiLimiter, securityHeaders, strictLimiter } from './middleware/security.js';
 import { initRealtime } from './realtime.js';
@@ -14,6 +15,7 @@ import chatRoutes from './routes/chat.js';
 import notificationRoutes from './routes/notifications.js';
 import orderRoutes from './routes/orders.js';
 import publicRoutes from './routes/public.js';
+import { startDailyBackups } from './services/backup.js';
 import { expireStaleOrders } from './services/orders.js';
 import { registerNotificationRules } from './services/notifyRules.js';
 import { backfillSellers } from './services/sellers.js';
@@ -28,6 +30,12 @@ app.use(express.json({ limit: '100kb' }));
 // เปิดเฉพาะรูปสินค้าเป็น public — สลิปต้องดึงผ่าน /api/orders/:id/slip
 app.use('/uploads/products', express.static(path.join(config.paths.uploads, 'products'), { maxAge: '7d' }));
 app.use('/uploads/avatars', express.static(path.join(config.paths.uploads, 'avatars'), { maxAge: '7d' }));
+
+// Railway ใช้เช็คว่าเว็บยังทำงานอยู่ (ไม่นับ rate limit)
+app.get('/api/health', (_req, res) => {
+  db.prepare('SELECT 1').get();
+  res.json({ ok: true });
+});
 
 app.use('/api', apiLimiter);
 // สร้างออเดอร์ / แนบสลิป จำกัดเข้มกว่าปกติ
@@ -44,7 +52,9 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'ไม่พบ en
 
 // production: เสิร์ฟไฟล์ React ที่ build แล้วจาก server ตัวเดียว
 if (fs.existsSync(config.paths.clientDist)) {
-  app.use(express.static(config.paths.clientDist));
+  // ไฟล์ใน assets มี hash ในชื่อ เปลี่ยนทุกครั้งที่ build → เก็บ cache ได้ยาว / index.html ต้องโหลดใหม่เสมอ
+  app.use('/assets', express.static(path.join(config.paths.clientDist, 'assets'), { maxAge: '1y', immutable: true }));
+  app.use(express.static(config.paths.clientDist, { maxAge: 0 }));
   app.get('/{*splat}', (_req, res) => res.sendFile(path.join(config.paths.clientDist, 'index.html')));
 }
 
@@ -60,6 +70,7 @@ app.use((err, _req, res, _next) => {
 });
 
 registerNotificationRules();
+startDailyBackups();
 backfillSellers().catch((err) => console.error('สร้างโปรไฟล์ผู้ขายไม่สำเร็จ', err));
 expireStaleOrders();
 setInterval(expireStaleOrders, 60_000);

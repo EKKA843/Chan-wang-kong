@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import { migrate } from './migrate.js';
 
 fs.mkdirSync(path.dirname(config.paths.db), { recursive: true });
+fs.mkdirSync(config.paths.uploads, { recursive: true });
 
 export const db = new DatabaseSync(config.paths.db);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

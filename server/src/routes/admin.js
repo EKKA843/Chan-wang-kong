@@ -13,6 +13,7 @@ import {
   shipOrder,
   STATUS,
 } from '../services/orders.js';
+import { createFullBackup } from '../services/backup.js';
 import { sellerUnreadTotal } from '../services/chat.js';
 import { ensureSellerProfile, getOwnProfile, updateOwnProfile } from '../services/sellers.js';
 import { categoryExists, CONDITIONS, getProduct, listCategories, listProducts } from '../services/products.js';
@@ -276,4 +277,20 @@ router.put('/profile', avatarImage, async (req, res) => {
     if (req.file) removeUpload(relUploadPath(req.file));
     throw err;
   }
+});
+
+// ---------------------------------------------------------------------------
+// สำรองข้อมูล: ดาวน์โหลดฐานข้อมูล + รูป + กุญแจ push เป็นไฟล์เดียว
+// ---------------------------------------------------------------------------
+
+router.get('/backup', (_req, res) => {
+  const { stream, filename, cleanup } = createFullBackup();
+  res.setHeader('Content-Type', 'application/gzip');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.on('close', cleanup);
+  stream.on('error', (err) => {
+    console.error('สร้างไฟล์สำรองไม่สำเร็จ', err);
+    res.destroy(err);
+  });
+  stream.pipe(res);
 });

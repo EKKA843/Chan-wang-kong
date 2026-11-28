@@ -3,6 +3,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// โฟลเดอร์เก็บข้อมูลถาวร (ฐานข้อมูล, รูป, กุญแจ push, ไฟล์สำรอง)
+// บน Railway ใช้ volume ที่ mount ไว้ (Railway ตั้ง RAILWAY_VOLUME_MOUNT_PATH ให้อัตโนมัติ)
+// ตอนพัฒนาในเครื่องใช้ server/data กับ server/uploads เหมือนเดิม
+const volume = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH;
+const dataDir = volume ? path.resolve(volume) : path.join(root, 'data');
+const uploadsDir = volume ? path.join(dataDir, 'uploads') : path.join(root, 'uploads');
+
 const list = (value) =>
   (value || '')
     .split(',')
@@ -29,8 +36,10 @@ export const config = {
   },
   // ที่อยู่หน้าเว็บ ใช้ทำลิงก์ในอีเมล/การแจ้งเตือน
   appUrl: (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, ''),
-  // อยู่หลัง reverse proxy (nginx, Cloudflare, Railway ฯลฯ) ให้ใส่จำนวน proxy เช่น 1 — ใช้หา IP จริงของผู้ใช้สำหรับ rate limit
+  // อยู่หลัง reverse proxy (nginx, Railway ฯลฯ) ให้ใส่จำนวน proxy เช่น 1 — ใช้หา IP จริงของผู้ใช้สำหรับ rate limit
   trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // เว็บอยู่หลัง Cloudflare (เมฆสีส้ม) → ใช้ IP จริงจาก header CF-Connecting-IP
+  behindCloudflare: process.env.BEHIND_CLOUDFLARE === '1',
   // อีเมลแจ้งเตือน (ไม่บังคับ) — ใช้ SMTP ของ Gmail, Resend ฯลฯ ได้
   smtp: {
     host: process.env.SMTP_HOST || '',
@@ -41,8 +50,10 @@ export const config = {
   },
   paths: {
     root,
-    db: process.env.DB_PATH || path.join(root, 'data', 'shop.db'),
-    uploads: path.join(root, 'uploads'),
+    data: dataDir,
+    db: process.env.DB_PATH || path.join(dataDir, 'shop.db'),
+    uploads: uploadsDir,
+    backups: path.join(dataDir, 'backups'),
     clientDist: path.resolve(root, '..', 'client', 'dist'),
   },
 };

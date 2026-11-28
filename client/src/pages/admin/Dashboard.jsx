@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import OrderTable from '../../components/admin/OrderTable.jsx';
 import Alert from '../../components/ui/Alert.jsx';
+import Button from '../../components/ui/Button.jsx';
 import { PageLoader } from '../../components/ui/Spinner.jsx';
-import { useFetch } from '../../lib/api.js';
+import { useApi, useFetch } from '../../lib/api.js';
 import { formatTHB } from '../../lib/format.js';
 
 export default function Dashboard() {
@@ -50,6 +52,47 @@ export default function Dashboard() {
         <h2 className="text-xl font-semibold">ต้องแพ็กและส่ง</h2>
         {toShip.data && <OrderTable orders={toShip.data} empty="ส่งครบหมดแล้ว" />}
       </section>
+
+      <BackupCard />
     </div>
+  );
+}
+
+/** ดาวน์โหลดไฟล์สำรอง (ฐานข้อมูล + รูป) เก็บไว้ในเครื่องตัวเอง */
+function BackupCard() {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function download() {
+    setBusy(true);
+    setError('');
+    try {
+      const res = await api('/admin/backup', { raw: true });
+      const name = res.headers.get('Content-Disposition')?.match(/filename="(.+)"/)?.[1] ?? 'backup.tar.gz';
+      const url = URL.createObjectURL(await res.blob());
+      const a = Object.assign(document.createElement('a'), { href: url, download: name });
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <h2 className="text-lg font-semibold">สำรองข้อมูล</h2>
+        <p className="text-sm text-muted">
+          ระบบสำรองฐานข้อมูลบนเซิร์ฟเวอร์ให้ทุกวันอยู่แล้ว แต่ควรดาวน์โหลดเก็บไว้ในเครื่องตัวเองสัปดาห์ละครั้ง (รวมรูปทั้งหมด)
+        </p>
+        {error && <p className="mt-1 text-sm text-pink">{error}</p>}
+      </div>
+      <Button variant="secondary" onClick={download} loading={busy} className="shrink-0">
+        ดาวน์โหลดไฟล์สำรอง
+      </Button>
+    </section>
   );
 }

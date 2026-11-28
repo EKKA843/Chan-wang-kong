@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { ClerkProvider } from '@clerk/react';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { ChatProvider } from './context/ChatContext.jsx';
 import { ShopProvider } from './context/ShopContext.jsx';
@@ -29,16 +30,18 @@ registerServiceWorker();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance} afterSignOutUrl="/">
-      <BrowserRouter>
-        <ShopProvider>
-          <ChatProvider>
-            <CartProvider>
-              <App />
-            </CartProvider>
-          </ChatProvider>
-        </ShopProvider>
-      </BrowserRouter>
-    </ClerkProvider>
+    <ErrorBoundary>
+      <ClerkProvider publishableKey={publishableKey} appearance={clerkAppearance} afterSignOutUrl="/">
+        <BrowserRouter>
+          <ShopProvider>
+            <ChatProvider>
+              <CartProvider>
+                <App />
+              </CartProvider>
+            </ChatProvider>
+          </ShopProvider>
+        </BrowserRouter>
+      </ClerkProvider>
+    </ErrorBoundary>
   </StrictMode>,
 );

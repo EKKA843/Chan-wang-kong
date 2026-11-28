@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 import { useShop } from '../../context/ShopContext.jsx';
 import ChatWidget from '../chat/ChatWidget.jsx';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import Navbar from './Navbar.jsx';
 
 export default function Layout() {
   const { meta } = useShop();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   // กดแจ้งเตือนบนอุปกรณ์ขณะเว็บเปิดอยู่ → service worker ส่งลิงก์มาให้เปลี่ยนหน้า
   useEffect(() => {
@@ -15,11 +17,15 @@ export default function Layout() {
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [navigate]);
+
   return (
     <div className="flex min-h-dvh flex-col">
       <Navbar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <Outlet />
+        {/* เนื้อหาหน้าพัง → แถบเมนูยังใช้ได้ และเปลี่ยนหน้าแล้วหายเอง */}
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <footer className="border-t-2 border-ink">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pb-24 pt-6 text-sm text-muted">
