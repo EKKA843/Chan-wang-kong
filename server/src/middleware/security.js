@@ -28,9 +28,16 @@ export const securityHeaders = helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", ...clerkSrc, 'https://challenges.cloudflare.com'],
+      // static.cloudflareinsights.com = สถิติผู้เข้าชมที่ Cloudflare แทรกให้เอง (Web Analytics)
+      scriptSrc: ["'self'", ...clerkSrc, 'https://challenges.cloudflare.com', 'https://static.cloudflareinsights.com'],
       // ระบบกันบอทของ Clerk ทดสอบเชื่อมต่อ *.protect.clerk.com หลายพอร์ต จึงเปิดทุกพอร์ตเฉพาะโดเมน Clerk
-      connectSrc: ["'self'", ...clerkSrc, 'https://*.clerk.com:*', 'https://clerk-telemetry.com'],
+      connectSrc: [
+        "'self'",
+        ...clerkSrc,
+        'https://*.clerk.com:*',
+        'https://clerk-telemetry.com',
+        'https://cloudflareinsights.com',
+      ],
       imgSrc: ["'self'", 'data:', 'blob:', 'https://*.clerk.com'],
       // Clerk และ Tailwind ใส่ style inline
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
