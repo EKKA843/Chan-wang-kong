@@ -4,6 +4,7 @@ import { db, tx } from '../db/index.js';
 import { removeUpload } from '../middleware/upload.js';
 import { parseAddress } from '../utils/address.js';
 import { camel, nowIso, requireText, toInt } from '../utils/format.js';
+import { events as bus } from '../utils/events.js';
 import { badRequest, HttpError, notFound } from '../utils/http.js';
 import { createPromptPayQR } from './promptpay.js';
 import { imageUrl } from './products.js';
@@ -135,7 +136,7 @@ export function createOrder({ userId, email, items, shipping }) {
   const lines = parseItems(items);
   const ship = parseShipping(shipping);
 
-  return tx(() => {
+  const orderId = tx(() => {
     assertCanOrder(userId);
     let subtotal = 0;
     let shippingFee = 0;
@@ -187,6 +188,8 @@ export function createOrder({ userId, email, items, shipping }) {
     addEvent(orderId, STATUS.PENDING_PAYMENT, 'สร้างคำสั่งซื้อแล้ว รอการโอนเงิน');
     return orderId;
   });
+  bus.emit('order', { type: 'created', orderId });
+  return orderId;
 }
 
 // ---------------------------------------------------------------------------
@@ -274,17 +277,21 @@ export function attachSlip(row, relPath) {
     'แนบสลิปแล้ว รอผู้ขายตรวจสอบยอด',
   );
   if (row.slip_path) removeUpload(row.slip_path);
+  bus.emit('order', { type: 'slip', orderId: row.id });
 }
 
 export function approvePayment(row) {
   assertStatus(row, [STATUS.VERIFYING, STATUS.PENDING_PAYMENT]);
   setStatus(row.id, STATUS.PAID, { paid_at: nowIso() }, 'ยืนยันการชำระเงินแล้ว กำลังเตรียมจัดส่ง');
+  bus.emit('order', { type: 'approved', orderId: row.id });
 }
 
 export function rejectSlip(row, reason) {
   assertStatus(row, [STATUS.VERIFYING]);
-  const message = `สลิปไม่ผ่านการตรวจสอบ: ${requireText(reason, 'เหตุผล', { max: 300 })} — กรุณาแนบสลิปใหม่`;
+  const text = requireText(reason, 'เหตุผล', { max: 300 });
+  const message = `สลิปไม่ผ่านการตรวจสอบ: ${text} — กรุณาแนบสลิปใหม่`;
   setStatus(row.id, STATUS.PENDING_PAYMENT, { expires_at: minutesFromNow(config.paymentTimeoutMinutes) }, message);
+  bus.emit('order', { type: 'rejected', orderId: row.id, reason: text });
 }
 
 export function shipOrder(row, { carrier, trackingNumber }) {
@@ -299,6 +306,7 @@ export function shipOrder(row, { carrier, trackingNumber }) {
     { carrier, tracking_number: number, shipped_at: editing ? row.shipped_at : nowIso() },
     `${editing ? 'แก้ไขเลขพัสดุ' : 'จัดส่งแล้ว'} — ${found.name} ${number}`,
   );
+  bus.emit('order', { type: editing ? 'tracking_updated' : 'shipped', orderId: row.id });
 }
 
 export function markDelivered(row, { byBuyer = false } = {}) {
@@ -309,15 +317,22 @@ export function markDelivered(row, { byBuyer = false } = {}) {
     { delivered_at: nowIso() },
     byBuyer ? 'ผู้ซื้อยืนยันว่าได้รับสินค้าแล้ว' : 'สินค้าถึงผู้รับแล้ว',
   );
+  bus.emit('order', { type: 'delivered', orderId: row.id, byBuyer });
 }
 
-export function cancelOrder(row, reason, { allowed = [STATUS.PENDING_PAYMENT, STATUS.VERIFYING, STATUS.PAID] } = {}) {
+/** by: buyer | seller | system (หมดเวลา) — ใช้เลือกว่าจะแจ้งเตือนใคร */
+export function cancelOrder(
+  row,
+  reason,
+  { allowed = [STATUS.PENDING_PAYMENT, STATUS.VERIFYING, STATUS.PAID], by = 'seller' } = {},
+) {
   assertStatus(row, allowed, 'ไม่สามารถยกเลิกคำสั่งซื้อในสถานะนี้ได้');
   const text = requireText(reason, 'เหตุผล', { max: 300 });
   tx(() => {
     restoreStock(row.id);
     setStatus(row.id, STATUS.CANCELLED, { cancelled_at: nowIso(), cancel_reason: text }, `ยกเลิก: ${text}`);
   });
+  bus.emit('order', { type: 'cancelled', orderId: row.id, by, reason: text });
 }
 
 /** ยกเลิกออเดอร์ที่ไม่โอนภายในเวลาที่กำหนด แล้วคืนสต็อก */
@@ -325,6 +340,6 @@ export function expireStaleOrders() {
   const rows = db
     .prepare('SELECT * FROM orders WHERE status = ? AND expires_at < ?')
     .all(STATUS.PENDING_PAYMENT, nowIso());
-  for (const row of rows) cancelOrder(row, EXPIRED_REASON);
+  for (const row of rows) cancelOrder(row, EXPIRED_REASON, { by: 'system' });
   return rows.length;
 }

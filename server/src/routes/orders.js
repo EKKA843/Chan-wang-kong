@@ -63,7 +63,7 @@ router.get('/:id/slip', (req, res) => {
 });
 
 router.post('/:id/cancel', async (req, res) => {
-  cancelOrder(load(req), 'ผู้ซื้อยกเลิกเอง', { allowed: [STATUS.PENDING_PAYMENT] });
+  cancelOrder(load(req), 'ผู้ซื้อยกเลิกเอง', { allowed: [STATUS.PENDING_PAYMENT], by: 'buyer' });
   res.json(await serializeOrder(load(req)));
 });
 

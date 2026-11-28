@@ -11,10 +11,14 @@
     "@clerk/express": "^2.1.99",
     "cors": "^2.8.6",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
     "promptpay-qr": "^0.5.0",
     "qrcode": "^1.5.4",
-    "socket.io": "^4.8.4"
+    "socket.io": "^4.8.4",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

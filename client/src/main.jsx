@@ -6,6 +6,7 @@ import App from './App.jsx';
 import { CartProvider } from './context/CartContext.jsx';
 import { ChatProvider } from './context/ChatContext.jsx';
 import { ShopProvider } from './context/ShopContext.jsx';
+import { registerServiceWorker } from './lib/push.js';
 import './index.css';
 
 const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
@@ -23,6 +24,8 @@ const clerkAppearance = {
     fontFamily: "'IBM Plex Sans Thai', sans-serif",
   },
 };
+
+registerServiceWorker();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth, useClerk } from '@clerk/react';
 import { useChat } from '../../context/ChatContext.jsx';
 import { useShop } from '../../context/ShopContext.jsx';
@@ -11,7 +11,17 @@ export default function ChatWidget() {
   const clerk = useClerk();
   const { isAdmin, meta } = useShop();
   const { unread, widget, openChat, closeChat, clearPendingRef } = useChat();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+
+  // ลิงก์ ?chat=1 (เช่น จากการแจ้งเตือนข้อความใหม่) → เปิดหน้าต่างแชทให้เลย
+  useEffect(() => {
+    const params = new URLSearchParams(search);
+    if (params.get('chat') !== '1' || !isSignedIn || isAdmin !== false) return;
+    openChat();
+    params.delete('chat');
+    navigate({ pathname, search: params.toString() }, { replace: true });
+  }, [search, pathname, isSignedIn, isAdmin, openChat, navigate]);
 
   // ปิดหน้าต่างด้วย Esc
   useEffect(() => {

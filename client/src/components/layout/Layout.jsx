@@ -1,10 +1,20 @@
-import { Outlet } from 'react-router';
+import { useEffect } from 'react';
+import { Outlet, useNavigate } from 'react-router';
 import { useShop } from '../../context/ShopContext.jsx';
 import ChatWidget from '../chat/ChatWidget.jsx';
 import Navbar from './Navbar.jsx';
 
 export default function Layout() {
   const { meta } = useShop();
+  const navigate = useNavigate();
+
+  // กดแจ้งเตือนบนอุปกรณ์ขณะเว็บเปิดอยู่ → service worker ส่งลิงก์มาให้เปลี่ยนหน้า
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e) => e.data?.type === 'navigate' && navigate(e.data.url);
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
   return (
     <div className="flex min-h-dvh flex-col">
       <Navbar />

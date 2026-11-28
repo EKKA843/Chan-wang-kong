@@ -5,18 +5,23 @@ import express from 'express';
 import multer from 'multer';
 import { config } from './config.js';
 import { clerk } from './middleware/auth.js';
+import { apiLimiter, securityHeaders, strictLimiter } from './middleware/security.js';
 import { initRealtime } from './realtime.js';
 import addressRoutes from './routes/addresses.js';
 import adminRoutes from './routes/admin.js';
 import adminChatRoutes from './routes/adminChat.js';
 import chatRoutes from './routes/chat.js';
+import notificationRoutes from './routes/notifications.js';
 import orderRoutes from './routes/orders.js';
 import publicRoutes from './routes/public.js';
 import { expireStaleOrders } from './services/orders.js';
+import { registerNotificationRules } from './services/notifyRules.js';
 import { backfillSellers } from './services/sellers.js';
 
 const app = express();
+app.set('trust proxy', config.trustProxy);
 
+app.use(securityHeaders);
 app.use(cors({ origin: config.clientOrigin }));
 app.use(express.json({ limit: '100kb' }));
 
@@ -24,11 +29,15 @@ app.use(express.json({ limit: '100kb' }));
 app.use('/uploads/products', express.static(path.join(config.paths.uploads, 'products'), { maxAge: '7d' }));
 app.use('/uploads/avatars', express.static(path.join(config.paths.uploads, 'avatars'), { maxAge: '7d' }));
 
+app.use('/api', apiLimiter);
+// สร้างออเดอร์ / แนบสลิป จำกัดเข้มกว่าปกติ
+app.post(['/api/orders', '/api/orders/:id/slip'], strictLimiter);
 app.use('/api', clerk);
 app.use('/api', publicRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api', notificationRoutes);
 app.use('/api/admin/chat', adminChatRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'ไม่พบ endpoint' }));
@@ -50,6 +59,7 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: err.message, ...err.extra });
 });
 
+registerNotificationRules();
 backfillSellers().catch((err) => console.error('สร้างโปรไฟล์ผู้ขายไม่สำเร็จ', err));
 expireStaleOrders();
 setInterval(expireStaleOrders, 60_000);

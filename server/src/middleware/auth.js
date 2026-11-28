@@ -1,8 +1,10 @@
 import { clerkMiddleware, getAuth, clerkClient } from '@clerk/express';
 import { config } from '../config.js';
 import { HttpError } from '../utils/http.js';
+import { authorizedParties } from './security.js';
 
-export const clerk = clerkMiddleware();
+// รับเฉพาะ token ที่ออกให้หน้าเว็บของเราเอง
+export const clerk = clerkMiddleware({ authorizedParties });
 
 export const isAdmin = (userId) => !!userId && config.adminUserIds.includes(userId);
 

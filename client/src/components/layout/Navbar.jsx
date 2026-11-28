@@ -4,6 +4,7 @@ import { SignInButton, UserButton, useAuth } from '@clerk/react';
 import { useCart } from '../../context/CartContext.jsx';
 import { useChat } from '../../context/ChatContext.jsx';
 import { useShop } from '../../context/ShopContext.jsx';
+import NotificationBell from '../notifications/NotificationBell.jsx';
 
 const navCls = ({ isActive }) =>
   `rounded-md px-2.5 py-1.5 text-sm font-medium transition ${isActive ? 'bg-ink text-paper' : 'text-ink hover:bg-ink/5'}`;
@@ -71,6 +72,8 @@ export default function Navbar() {
             </NavLink>
           )}
         </nav>
+
+        {isSignedIn && <NotificationBell />}
 
         <Link
           to="/cart"

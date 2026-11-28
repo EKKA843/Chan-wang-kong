@@ -27,6 +27,18 @@ export const config = {
     maxPending: Number(process.env.MAX_PENDING_ORDERS) || 1, // ออเดอร์ "รอชำระ" ค้างได้พร้อมกันกี่รายการ
     maxExpiredPerDay: Number(process.env.MAX_EXPIRED_ORDERS_PER_DAY) || 3, // ปล่อยหมดเวลากี่ครั้ง/24 ชม. แล้วโดนพักสั่งซื้อ
   },
+  // ที่อยู่หน้าเว็บ ใช้ทำลิงก์ในอีเมล/การแจ้งเตือน
+  appUrl: (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, ''),
+  // อยู่หลัง reverse proxy (nginx, Cloudflare, Railway ฯลฯ) ให้ใส่จำนวน proxy เช่น 1 — ใช้หา IP จริงของผู้ใช้สำหรับ rate limit
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
+  // อีเมลแจ้งเตือน (ไม่บังคับ) — ใช้ SMTP ของ Gmail, Resend ฯลฯ ได้
+  smtp: {
+    host: process.env.SMTP_HOST || '',
+    port: Number(process.env.SMTP_PORT) || 587,
+    user: process.env.SMTP_USER || '',
+    pass: process.env.SMTP_PASS || '',
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || '',
+  },
   paths: {
     root,
     db: process.env.DB_PATH || path.join(root, 'data', 'shop.db'),
