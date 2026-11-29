@@ -31,7 +31,8 @@ export function ShopProvider({ children }) {
   }, [api, isSignedIn, userId]);
 
   useEffect(() => {
-    if (meta?.shopName) document.title = meta.shopName;
+    // หน้าสินค้า/ผู้ขายตั้งชื่อเอง (useTitle) — ตั้งชื่อร้านเฉพาะตอนยังไม่มีชื่อเฉพาะหน้า
+    if (meta?.shopName && !document.title.includes(' — ')) document.title = meta.shopName;
   }, [meta]);
 
   return (

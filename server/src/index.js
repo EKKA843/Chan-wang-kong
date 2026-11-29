@@ -8,6 +8,7 @@ import { db } from './db/index.js';
 import { clerk } from './middleware/auth.js';
 import { apiLimiter, securityHeaders, strictLimiter } from './middleware/security.js';
 import { initRealtime } from './realtime.js';
+import { renderApp, seoRouter } from './seo.js';
 import addressRoutes from './routes/addresses.js';
 import adminRoutes from './routes/admin.js';
 import adminChatRoutes from './routes/adminChat.js';
@@ -37,6 +38,9 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
+// robots.txt / sitemap.xml สำหรับ Google
+app.use(seoRouter);
+
 app.use('/api', apiLimiter);
 // สร้างออเดอร์ / แนบสลิป จำกัดเข้มกว่าปกติ
 app.post(['/api/orders', '/api/orders/:id/slip'], strictLimiter);
@@ -54,8 +58,9 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'ไม่พบ en
 if (fs.existsSync(config.paths.clientDist)) {
   // ไฟล์ใน assets มี hash ในชื่อ เปลี่ยนทุกครั้งที่ build → เก็บ cache ได้ยาว / index.html ต้องโหลดใหม่เสมอ
   app.use('/assets', express.static(path.join(config.paths.clientDist, 'assets'), { maxAge: '1y', immutable: true }));
-  app.use(express.static(config.paths.clientDist, { maxAge: 0 }));
-  app.get('/{*splat}', (_req, res) => res.sendFile(path.join(config.paths.clientDist, 'index.html')));
+  // index: false → หน้าแรกก็ต้องผ่าน renderApp เพื่อใส่ข้อมูล SEO
+  app.use(express.static(config.paths.clientDist, { maxAge: 0, index: false }));
+  app.get('/{*splat}', renderApp);
 }
 
 app.use((err, _req, res, _next) => {

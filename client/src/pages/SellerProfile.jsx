@@ -5,12 +5,14 @@ import SellerAvatar from '../components/seller/SellerAvatar.jsx';
 import Alert, { EmptyState } from '../components/ui/Alert.jsx';
 import { PageLoader } from '../components/ui/Spinner.jsx';
 import { useFetch } from '../lib/api.js';
+import { useTitle } from '../lib/useTitle.js';
 import { formatDate } from '../lib/format.js';
 
 export default function SellerProfile() {
   const { id } = useParams();
   const seller = useFetch(`/sellers/${id}`);
   const products = useFetch(`/products?seller=${id}`);
+  useTitle(seller.data?.displayName);
 
   if (seller.loading) return <PageLoader />;
   if (seller.error) return <Alert tone="error">{seller.error.message}</Alert>;

@@ -10,6 +10,7 @@ import { useCart } from '../context/CartContext.jsx';
 import { nameOf, useShop } from '../context/ShopContext.jsx';
 import { useFetch } from '../lib/api.js';
 import { formatTHB } from '../lib/format.js';
+import { useTitle } from '../lib/useTitle.js';
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -19,6 +20,7 @@ export default function ProductDetail() {
   const { data: product, loading, error } = useFetch(`/products/${id}`);
   const [active, setActive] = useState(0);
   const [added, setAdded] = useState(false);
+  useTitle(product?.title);
 
   if (loading) return <PageLoader />;
   if (error) return <Alert tone="error">{error.message}</Alert>;
