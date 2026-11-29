@@ -34,16 +34,16 @@ export default function Home() {
         <div>
           <p className="mb-3 font-mono text-xs uppercase tracking-widest text-muted">ของจากชั้นวางส่วนตัว</p>
           <h1 className="text-4xl font-bold leading-[1.1] sm:text-5xl">
-            หนังสือ โมเดล
+            หนังสือ โมเดล ไรงี้
             <br />
             และของสะสม <span className="relative inline-block whitespace-nowrap">
-              <span className="relative z-10">ที่ส่งต่อได้</span>
+              <span className="relative z-10">ที่ส่งต่อได้ มั้ง</span>
               <span className="absolute inset-x-0 bottom-1 z-0 h-3 bg-accent" />
             </span>
           </h1>
         </div>
         <p className="max-w-md text-body md:justify-self-end">
-          ของทุกชิ้นถ่ายจากของจริง บอกตำหนิตรงๆ โอนผ่านพร้อมเพย์แล้วแนบสลิป จากนั้นติดตามเลขพัสดุได้ในหน้าออเดอร์
+          ของทุกชิ้นถ่ายจากของจริง บอกตำหนิตรงๆ บางอันไม่บอก โอนผ่านพร้อมเพย์แล้วแนบสลิป เดี๋ยวผมส่งของให้ตามไป จากนั้นติดตามเลขพัสดุได้ในหน้าออเดอร์เอาโล้ดดดดด
         </p>
       </section>
 
