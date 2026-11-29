@@ -6,6 +6,7 @@ import multer from 'multer';
 import { config } from './config.js';
 import { db } from './db/index.js';
 import { clerk } from './middleware/auth.js';
+import { MAX_UPLOAD_MB } from './middleware/upload.js';
 import { apiLimiter, securityHeaders, strictLimiter } from './middleware/security.js';
 import { initRealtime } from './realtime.js';
 import { renderApp, seoRouter } from './seo.js';
@@ -17,6 +18,7 @@ import notificationRoutes from './routes/notifications.js';
 import orderRoutes from './routes/orders.js';
 import publicRoutes from './routes/public.js';
 import { startDailyBackups } from './services/backup.js';
+import { shrinkExistingImages } from './services/images.js';
 import { expireStaleOrders } from './services/orders.js';
 import { registerNotificationRules } from './services/notifyRules.js';
 import { backfillSellers } from './services/sellers.js';
@@ -65,7 +67,7 @@ if (fs.existsSync(config.paths.clientDist)) {
 
 app.use((err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
-    const message = err.code === 'LIMIT_FILE_SIZE' ? 'ไฟล์ใหญ่เกิน 5MB' : 'อัปโหลดไฟล์ไม่สำเร็จ';
+    const message = err.code === 'LIMIT_FILE_SIZE' ? `ไฟล์ใหญ่เกิน ${MAX_UPLOAD_MB}MB` : 'อัปโหลดไฟล์ไม่สำเร็จ';
     return res.status(400).json({ error: message });
   }
   const status = err.status || 500;
@@ -76,6 +78,7 @@ app.use((err, _req, res, _next) => {
 
 registerNotificationRules();
 startDailyBackups();
+shrinkExistingImages().catch((err) => console.error('ย่อรูปเก่าไม่สำเร็จ', err));
 backfillSellers().catch((err) => console.error('สร้างโปรไฟล์ผู้ขายไม่สำเร็จ', err));
 expireStaleOrders();
 setInterval(expireStaleOrders, 60_000);

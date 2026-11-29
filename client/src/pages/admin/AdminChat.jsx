@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import ChatThread from '../../components/chat/ChatThread.jsx';
+import { TrashIcon } from '../../components/chat/ChatWidget.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Alert from '../../components/ui/Alert.jsx';
 import Spinner from '../../components/ui/Spinner.jsx';
@@ -53,6 +54,23 @@ export default function AdminChat() {
       [setData, activeId],
     ),
   );
+  // ยกเลิกส่งข้อความ → ตัวอย่างข้อความล่าสุดในรายการอาจเปลี่ยน
+  useSocketEvent(
+    'chat:deleted',
+    useCallback(
+      ({ conversation }) => {
+        setData((list) => list?.map((c) => (c.id === conversation.id ? { ...c, lastMessage: conversation.lastMessage } : c)));
+      },
+      [setData],
+    ),
+  );
+
+  // ลบแชทแล้ว → เอาออกจากรายการ กลับไปหน้ารวม
+  const onCleared = useCallback(() => {
+    setData((list) => list?.filter((c) => c.id !== activeId));
+    navigate('/admin/chat');
+  }, [setData, activeId, navigate]);
+
   useSocketEvent(
     'chat:read',
     useCallback(
@@ -130,7 +148,8 @@ export default function AdminChat() {
             side="seller"
             conversationId={activeId}
             onLoaded={setDetail}
-            header={
+            onCleared={onCleared}
+            header={({ clearChat, canClear }) => (
               <div className="flex items-center gap-3 border-b-2 border-ink bg-paper px-3 py-2.5">
                 <button
                   onClick={() => navigate('/admin/chat')}
@@ -140,12 +159,22 @@ export default function AdminChat() {
                   ←
                 </button>
                 {active && <Avatar conversation={active} />}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-ink">{active?.customerName ?? '…'}</p>
                   <p className="truncate text-xs text-muted">{active?.customerEmail}</p>
                 </div>
+                {canClear && (
+                  <button
+                    onClick={clearChat}
+                    className="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-muted hover:bg-bg hover:text-pink"
+                    aria-label="ลบแชทนี้"
+                    title="ลบแชทนี้"
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
               </div>
-            }
+            )}
             emptyHint={<p className="mt-6 text-center text-sm text-muted">ยังไม่มีข้อความ</p>}
           />
         ) : (

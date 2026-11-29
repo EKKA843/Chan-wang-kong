@@ -9,8 +9,10 @@ import MessageBubble from './MessageBubble.jsx';
 /**
  * ห้องแชท ใช้ร่วมกันทั้งสองฝั่ง
  * side = 'buyer' → API /chat     | side = 'seller' → API /admin/chat/:conversationId
+ * header ส่งเป็นฟังก์ชันได้: header({ clearChat }) — ใช้วางปุ่ม "ลบแชท" ในแถบหัว
+ * onCleared: เรียกหลังลบแชทสำเร็จ
  */
-export default function ChatThread({ side, conversationId, pendingRef, onClearRef, header, emptyHint, onLoaded }) {
+export default function ChatThread({ side, conversationId, pendingRef, onClearRef, header, emptyHint, onLoaded, onCleared }) {
   const api = useApi();
   const { socket, refreshUnread } = useChat();
   const base = side === 'buyer' ? '/chat' : `/admin/chat/${conversationId}`;
@@ -93,6 +95,15 @@ export default function ChatThread({ side, conversationId, pendingRef, onClearRe
     ),
   );
 
+  // อีกฝั่ง (หรือแท็บอื่นของเรา) ยกเลิกส่งข้อความ
+  useSocketEvent(
+    'chat:deleted',
+    useCallback(({ conversationId: id, messageId }) => {
+      if (id !== convIdRef.current) return;
+      setMessages((list) => list.map((m) => (m.id === messageId ? { ...m, deleted: true, body: '', hasImage: false, ref: null } : m)));
+    }, []),
+  );
+
   useSocketEvent(
     'chat:typing',
     useCallback(
@@ -163,17 +174,42 @@ export default function ChatThread({ side, conversationId, pendingRef, onClearRe
     setMessages((list) => (list.some((m) => m.id === message.id) ? list : [...list, message]));
   }
 
+  async function unsend(message) {
+    if (!window.confirm('ยกเลิกส่งข้อความนี้? ข้อความจะหายจากทั้งสองฝั่ง')) return;
+    try {
+      await api(side === 'buyer' ? `/chat/messages/${message.id}` : `${base}/messages/${message.id}`, { method: 'DELETE' });
+      setMessages((list) => list.map((m) => (m.id === message.id ? { ...m, deleted: true, body: '', hasImage: false, ref: null } : m)));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  const clearChat = useCallback(async () => {
+    const other = side === 'buyer' ? 'ผู้ขาย' : 'ลูกค้า';
+    if (!window.confirm(`ลบประวัติแชททั้งหมด?
+ข้อความจะหายจากฝั่งคุณเท่านั้น ${other}ยังเห็นอยู่`)) return;
+    try {
+      await api(side === 'buyer' ? '/chat/clear' : `${base}/clear`, { method: 'POST' });
+      setMessages([]);
+      setHasMore(false);
+      refreshUnread();
+      onCleared?.();
+    } catch (err) {
+      setError(err.message);
+    }
+  }, [api, side, base, refreshUnread, onCleared]);
+
   const emitTyping = useCallback(() => {
     socket?.emit('chat:typing', side === 'seller' ? { conversationId } : {});
   }, [socket, side, conversationId]);
 
   // ข้อความล่าสุดของเราที่อีกฝั่งอ่านแล้ว
   const otherReadAt = conversation?.otherReadAt;
-  const lastOwnId = [...messages].reverse().find((m) => m.sender === side)?.id;
+  const lastOwnId = [...messages].reverse().find((m) => m.sender === side && !m.deleted)?.id;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {header}
+      {typeof header === 'function' ? header({ clearChat, canClear: messages.length > 0 }) : header}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-4 sm:px-4">
         {loading ? (
           <div className="grid h-full place-items-center">
@@ -202,6 +238,7 @@ export default function ChatThread({ side, conversationId, pendingRef, onClearRe
                   side={side}
                   prev={messages[i - 1]}
                   read={m.id === lastOwnId && otherReadAt && otherReadAt >= m.createdAt}
+                  onUnsend={unsend}
                   onImageLoad={() => stickToBottom.current && (scrollRef.current.scrollTop = scrollRef.current.scrollHeight)}
                 />
               ))}

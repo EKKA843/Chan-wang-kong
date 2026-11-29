@@ -35,6 +35,13 @@ const MIGRATIONS = [
   (db) => {
     if (!columns(db, 'products').includes('seller_id')) db.exec('ALTER TABLE products ADD COLUMN seller_id TEXT');
   },
+  // 3: ลบแชท — ยกเลิกส่งข้อความ (ลบทั้งสองฝั่ง) และลบประวัติแชทเฉพาะฝั่งตัวเอง
+  (db) => {
+    if (!columns(db, 'messages').includes('deleted_at')) db.exec('ALTER TABLE messages ADD COLUMN deleted_at TEXT');
+    const conv = columns(db, 'conversations');
+    if (!conv.includes('buyer_cleared_at')) db.exec('ALTER TABLE conversations ADD COLUMN buyer_cleared_at TEXT');
+    if (!conv.includes('seller_cleared_at')) db.exec('ALTER TABLE conversations ADD COLUMN seller_cleared_at TEXT');
+  },
 ];
 
 export function migrate(db, tx) {

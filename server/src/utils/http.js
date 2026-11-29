@@ -9,3 +9,4 @@ export class HttpError extends Error {
 
 export const badRequest = (msg) => new HttpError(400, msg);
 export const notFound = (msg = 'ไม่พบข้อมูล') => new HttpError(404, msg);
+export const forbidden = (msg = 'ไม่มีสิทธิ์ทำรายการนี้') => new HttpError(403, msg);

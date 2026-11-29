@@ -1,7 +1,8 @@
 import { clerkClient } from '@clerk/express';
 import { db, tx } from '../db/index.js';
 import { camel, nowIso } from '../utils/format.js';
-import { badRequest, HttpError, notFound } from '../utils/http.js';
+import { removeUpload } from '../middleware/upload.js';
+import { badRequest, forbidden, HttpError, notFound } from '../utils/http.js';
 import { getOrderRow } from './orders.js';
 import { getProduct } from './products.js';
 
@@ -63,7 +64,8 @@ export function serializeConversation(row, { forSeller = false } = {}) {
 }
 
 export function listConversations({ q } = {}) {
-  const where = ['last_message_at IS NOT NULL'];
+  // ผู้ขายลบแชทไปแล้ว → ซ่อนจนกว่าจะมีข้อความใหม่
+  const where = ["last_message_at IS NOT NULL", "last_message_at > COALESCE(seller_cleared_at, '')"];
   const params = [];
   if (q) {
     where.push('(customer_name LIKE ? OR customer_email LIKE ?)');
@@ -83,6 +85,9 @@ export const sellerUnreadTotal = () =>
 // ---------------------------------------------------------------------------
 
 export function serializeMessage(row) {
+  if (row.deleted_at) {
+    return { id: row.id, conversationId: row.conversation_id, sender: row.sender, body: '', hasImage: false, ref: null, deleted: true, createdAt: row.created_at };
+  }
   return {
     id: row.id,
     conversationId: row.conversation_id,
@@ -94,13 +99,19 @@ export function serializeMessage(row) {
   };
 }
 
-/** โหลดย้อนหลังทีละหน้า: before = id ของข้อความเก่าสุดที่มีอยู่แล้ว */
-export function listMessages(conversationId, { before } = {}) {
+/**
+ * โหลดย้อนหลังทีละหน้า: before = id ของข้อความเก่าสุดที่มีอยู่แล้ว
+ * side: ข้อความก่อนเวลาที่ฝั่งนั้นกด "ลบแชท" จะไม่แสดง
+ */
+export function listMessages(conversationId, { before, side } = {}) {
+  const c = getConversationRow(conversationId);
+  const clearedAt = (side === 'buyer' ? c?.buyer_cleared_at : side === 'seller' ? c?.seller_cleared_at : null) ?? '';
   const rows = db
     .prepare(
-      `SELECT * FROM messages WHERE conversation_id = ? ${before ? 'AND id < ?' : ''} ORDER BY id DESC LIMIT ${PAGE_SIZE + 1}`,
+      `SELECT * FROM messages WHERE conversation_id = ? AND created_at > ? ${before ? 'AND id < ?' : ''}
+       ORDER BY id DESC LIMIT ${PAGE_SIZE + 1}`,
     )
-    .all(...(before ? [conversationId, before] : [conversationId]));
+    .all(...(before ? [conversationId, clearedAt, before] : [conversationId, clearedAt]));
   const hasMore = rows.length > PAGE_SIZE;
   return { messages: rows.slice(0, PAGE_SIZE).reverse().map(serializeMessage), hasMore };
 }
@@ -128,6 +139,18 @@ function buildRef({ refType, refId }, conversation) {
   throw badRequest('ประเภทการแนบไม่ถูกต้อง');
 }
 
+/** ข้อความสั้นๆ ที่แสดงในรายการห้องแชท */
+function previewOf(row) {
+  if (!row) return '';
+  if (row.deleted_at) return 'ยกเลิกข้อความแล้ว';
+  if (row.body) return row.body;
+  if (row.image_path) return '[รูปภาพ]';
+  const ref = row.ref_json ? JSON.parse(row.ref_json) : null;
+  if (ref?.type === 'product') return `[สินค้า] ${ref.title}`;
+  if (ref?.type === 'order') return `[ออเดอร์] ${ref.code}`;
+  return '';
+}
+
 // กันสแปม: แต่ละคนส่งได้ไม่เกิน 20 ข้อความ / นาที
 const recent = new Map();
 function throttle(senderId) {
@@ -145,7 +168,7 @@ export function postMessage(conversation, { sender, senderId, body, imagePath, r
   if (!text && !imagePath && !ref) throw badRequest('กรุณาพิมพ์ข้อความ');
   throttle(senderId);
 
-  const preview = text || (imagePath ? '[รูปภาพ]' : ref.type === 'product' ? `[สินค้า] ${ref.title}` : `[ออเดอร์] ${ref.code}`);
+  const preview = previewOf({ body: text, image_path: imagePath, ref_json: ref && JSON.stringify(ref) });
   const now = nowIso();
 
   return tx(() => {
@@ -186,3 +209,34 @@ export function customerOrders(userId) {
     .map(camel);
 }
 
+
+/**
+ * ยกเลิกส่งข้อความ — ลบเนื้อหาและรูปออกทั้งสองฝั่ง ทำได้เฉพาะข้อความของตัวเอง
+ * คืน conversation row ล่าสุด (ใช้อัปเดตรายการห้อง)
+ */
+export function unsendMessage(conversation, messageId, { sender, senderId }) {
+  const m = getMessageRow(messageId);
+  if (m.conversation_id !== conversation.id) throw notFound('ไม่พบข้อความ');
+  if (m.sender !== sender || (sender === 'buyer' && m.sender_id !== senderId)) {
+    throw forbidden('ยกเลิกได้เฉพาะข้อความของคุณเอง');
+  }
+  if (m.deleted_at) return conversation;
+
+  tx(() => {
+    db.prepare("UPDATE messages SET body = '', image_path = NULL, ref_type = NULL, ref_id = NULL, ref_json = NULL, deleted_at = ? WHERE id = ?").run(nowIso(), m.id);
+    // ถ้าเป็นข้อความล่าสุด อัปเดตตัวอย่างข้อความในรายการห้อง
+    const last = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1').get(conversation.id);
+    if (last?.id === m.id) {
+      db.prepare('UPDATE conversations SET last_message = ? WHERE id = ?').run(previewOf(last), conversation.id);
+    }
+  });
+  removeUpload(m.image_path);
+  return getConversationRow(conversation.id);
+}
+
+/** ลบประวัติแชทเฉพาะฝั่งตัวเอง (อีกฝั่งยังเห็นเหมือนเดิม) */
+export function clearConversation(conversationId, side) {
+  const col = side === 'buyer' ? 'buyer_cleared_at' : 'seller_cleared_at';
+  const unreadCol = side === 'buyer' ? 'buyer_unread' : 'seller_unread';
+  db.prepare(`UPDATE conversations SET ${col} = ?, ${unreadCol} = 0 WHERE id = ?`).run(nowIso(), conversationId);
+}

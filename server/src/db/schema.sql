@@ -118,6 +118,8 @@ CREATE TABLE IF NOT EXISTS conversations (
   seller_unread      INTEGER NOT NULL DEFAULT 0,  -- ข้อความจากผู้ซื้อที่ผู้ขายยังไม่ได้อ่าน
   buyer_read_at      TEXT,
   seller_read_at     TEXT,
+  buyer_cleared_at   TEXT,                        -- ผู้ซื้อลบประวัติแชท: ซ่อนข้อความก่อนเวลานี้ (เฉพาะฝั่งผู้ซื้อ)
+  seller_cleared_at  TEXT,                        -- เหมือนกันสำหรับฝั่งผู้ขาย
   created_at         TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_conversations_last ON conversations(last_message_at);
@@ -132,6 +134,7 @@ CREATE TABLE IF NOT EXISTS messages (
   ref_type         TEXT,                          -- product | order
   ref_id           INTEGER,
   ref_json         TEXT,                          -- สำเนาข้อมูลสินค้า/ออเดอร์ตอนส่ง
+  deleted_at       TEXT,                          -- ผู้ส่งยกเลิกส่ง (ลบเนื้อหาแล้ว เหลือแค่แถว)
   created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, id);

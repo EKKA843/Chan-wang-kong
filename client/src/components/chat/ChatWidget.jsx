@@ -65,7 +65,7 @@ export default function ChatWidget() {
             side="buyer"
             pendingRef={widget.pendingRef}
             onClearRef={clearPendingRef}
-            header={
+            header={({ clearChat, canClear }) => (
               <div className="flex items-center gap-3 border-b-2 border-ink bg-paper px-4 py-3">
                 <span className="grid size-9 place-items-center rounded-full border-2 border-ink bg-accent font-display font-bold text-ink">
                   {meta?.shopName?.[0] ?? '•'}
@@ -74,11 +74,21 @@ export default function ChatWidget() {
                   <p className="font-display font-semibold leading-tight text-ink">{meta?.shopName}</p>
                   <p className="text-xs text-muted">ผู้ขายจะตอบกลับในแชทนี้</p>
                 </div>
+                {canClear && (
+                  <button
+                    onClick={clearChat}
+                    className="grid size-8 place-items-center rounded-md text-muted hover:bg-bg hover:text-pink"
+                    aria-label="ลบแชท"
+                    title="ลบแชท"
+                  >
+                    <TrashIcon />
+                  </button>
+                )}
                 <button onClick={closeChat} className="grid size-8 place-items-center rounded-md text-ink hover:bg-bg" aria-label="ปิดแชท">
                   ✕
                 </button>
               </div>
-            }
+            )}
             emptyHint={
               <div className="mx-auto mt-6 max-w-64 text-center text-sm text-muted">
                 สอบถามเรื่องสินค้า ขอดูรูปเพิ่ม หรือถามสถานะออเดอร์ได้เลย ผู้ขายจะตอบกลับที่นี่
@@ -100,6 +110,14 @@ export default function ChatWidget() {
         <UnreadBadge count={unread} />
       </button>
     </>
+  );
+}
+
+export function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
+    </svg>
   );
 }
 

@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { requireUser } from '../middleware/auth.js';
 import { absUploadPath, chatImage, relUploadPath, removeUpload } from '../middleware/upload.js';
-import { emitMessage, emitRead } from '../realtime.js';
+import { emitDeleted, emitMessage, emitRead } from '../realtime.js';
 import {
+  clearConversation,
   findConversationByUser,
   getConversationRow,
   getMessageRow,
@@ -11,6 +12,7 @@ import {
   markRead,
   postMessage,
   serializeConversation,
+  unsendMessage,
 } from '../services/chat.js';
 import { notFound } from '../utils/http.js';
 
@@ -21,13 +23,13 @@ router.use(requireUser);
 router.get('/', (req, res) => {
   const c = findConversationByUser(req.userId);
   if (!c) return res.json({ conversation: null, messages: [], hasMore: false });
-  res.json({ conversation: serializeConversation(c), ...listMessages(c.id) });
+  res.json({ conversation: serializeConversation(c), ...listMessages(c.id, { side: 'buyer' }) });
 });
 
 router.get('/messages', (req, res) => {
   const c = findConversationByUser(req.userId);
   if (!c) return res.json({ messages: [], hasMore: false });
-  res.json(listMessages(c.id, { before: Number(req.query.before) || undefined }));
+  res.json(listMessages(c.id, { before: Number(req.query.before) || undefined, side: 'buyer' }));
 });
 
 router.get('/unread', (req, res) => {
@@ -57,6 +59,22 @@ router.post('/read', (req, res) => {
   const c = findConversationByUser(req.userId);
   if (!c) return res.json({ ok: true });
   emitRead(c.id, 'buyer', markRead(c.id, 'buyer'));
+  res.json({ ok: true });
+});
+
+// ยกเลิกส่งข้อความของตัวเอง (หายทั้งสองฝั่ง)
+router.delete('/messages/:id', (req, res) => {
+  const c = findConversationByUser(req.userId);
+  if (!c) throw notFound('ไม่พบข้อความ');
+  const updated = unsendMessage(c, Number(req.params.id), { sender: 'buyer', senderId: req.userId });
+  emitDeleted(updated, Number(req.params.id));
+  res.json({ ok: true });
+});
+
+// ลบประวัติแชทฝั่งผู้ซื้อ (ผู้ขายยังเห็นอยู่)
+router.post('/clear', (req, res) => {
+  const c = findConversationByUser(req.userId);
+  if (c) clearConversation(c.id, 'buyer');
   res.json({ ok: true });
 });
 

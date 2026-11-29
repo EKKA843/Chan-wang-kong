@@ -163,7 +163,7 @@ export default function ProductForm() {
                 </label>
               )}
             </div>
-            <p className="text-xs text-muted">รูปแรกจะเป็นรูปหน้าปก · ไม่เกิน 5MB ต่อรูป</p>
+            <p className="text-xs text-muted">รูปแรกจะเป็นรูปหน้าปก · ไม่เกิน 15MB ต่อรูป (ระบบย่อให้อัตโนมัติ)</p>
           </div>
 
           <div className="card space-y-3 p-5">

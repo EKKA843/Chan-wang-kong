@@ -135,7 +135,7 @@ function SlipUpload({ orderId, onUploaded }) {
               <span className="text-muted">กดเพื่อเปลี่ยนรูป</span>
             </>
           ) : (
-            'เลือกรูปสลิป (JPG, PNG ไม่เกิน 5MB)'
+            'เลือกรูปสลิป (JPG, PNG ไม่เกิน 15MB)'
           )}
         </span>
         <input

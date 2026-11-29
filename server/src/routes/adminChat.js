@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { requireAdmin } from '../middleware/auth.js';
 import { chatImage, relUploadPath, removeUpload } from '../middleware/upload.js';
-import { emitMessage, emitRead } from '../realtime.js';
+import { emitDeleted, emitMessage, emitRead } from '../realtime.js';
 import {
+  clearConversation,
   customerOrders,
   getConversationRow,
   listConversations,
@@ -11,6 +12,7 @@ import {
   postMessage,
   sellerUnreadTotal,
   serializeConversation,
+  unsendMessage,
 } from '../services/chat.js';
 import { notFound } from '../utils/http.js';
 
@@ -38,12 +40,12 @@ router.get('/:id', (req, res) => {
   res.json({
     conversation: serializeConversation(c, { forSeller: true }),
     orders: customerOrders(c.user_id),
-    ...listMessages(c.id),
+    ...listMessages(c.id, { side: 'seller' }),
   });
 });
 
 router.get('/:id/messages', (req, res) => {
-  res.json(listMessages(load(req).id, { before: Number(req.query.before) || undefined }));
+  res.json(listMessages(load(req).id, { before: Number(req.query.before) || undefined, side: 'seller' }));
 });
 
 router.post('/:id/messages', chatImage, (req, res) => {
@@ -68,6 +70,19 @@ router.post('/:id/messages', chatImage, (req, res) => {
 router.post('/:id/read', (req, res) => {
   const c = load(req);
   emitRead(c.id, 'seller', markRead(c.id, 'seller'));
+  res.json({ ok: true });
+});
+
+router.delete('/:id/messages/:messageId', (req, res) => {
+  const messageId = Number(req.params.messageId);
+  const updated = unsendMessage(load(req), messageId, { sender: 'seller', senderId: req.userId });
+  emitDeleted(updated, messageId);
+  res.json({ ok: true });
+});
+
+// ลบแชทออกจากกล่องข้อความของผู้ขาย (ลูกค้ายังเห็นอยู่ ถ้าลูกค้าทักมาใหม่ห้องจะกลับมา)
+router.post('/:id/clear', (req, res) => {
+  clearConversation(load(req).id, 'seller');
   res.json({ ok: true });
 });
 

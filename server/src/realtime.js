@@ -62,6 +62,14 @@ export function emitMessage(conversationId, message) {
   io.to('sellers').emit('chat:message', { message, conversation: serializeConversation(c, { forSeller: true }) });
 }
 
+/** ยกเลิกส่งข้อความ → ลบออกจากหน้าจอทั้งสองฝั่ง */
+export function emitDeleted(conversation, messageId) {
+  if (!io) return;
+  const payload = { conversationId: conversation.id, messageId };
+  io.to(`user:${conversation.user_id}`).emit('chat:deleted', { ...payload, conversation: serializeConversation(conversation) });
+  io.to('sellers').emit('chat:deleted', { ...payload, conversation: serializeConversation(conversation, { forSeller: true }) });
+}
+
 /** side = ฝั่งที่เพิ่งอ่าน */
 export function emitRead(conversationId, side, at) {
   if (!io) return;
