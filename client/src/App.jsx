@@ -17,6 +17,7 @@ import NotFound from './pages/NotFound.jsx';
 import OrderDetail from './pages/OrderDetail.jsx';
 import Orders from './pages/Orders.jsx';
 import Addresses from './pages/Addresses.jsx';
+import Privacy from './pages/Privacy.jsx';
 import ProductDetail from './pages/ProductDetail.jsx';
 import SellerProfile from './pages/SellerProfile.jsx';
 
@@ -29,6 +30,7 @@ export default function App() {
         <Route index element={<Home />} />
         <Route path="products/:id" element={<ProductDetail />} />
         <Route path="sellers/:id" element={<SellerProfile />} />
+        <Route path="privacy" element={<Privacy />} />
         <Route path="cart" element={<Cart />} />
         <Route path="checkout" element={authed(<Checkout />)} />
         <Route path="orders" element={authed(<Orders />)} />

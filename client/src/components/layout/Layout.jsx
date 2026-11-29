@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useShop } from '../../context/ShopContext.jsx';
 import ChatWidget from '../chat/ChatWidget.jsx';
 import ErrorBoundary from '../ErrorBoundary.jsx';
@@ -33,6 +33,9 @@ export default function Layout() {
           <span>© {new Date().getFullYear()} {meta?.shopName}</span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>ชำระผ่านพร้อมเพย์ · ส่งพร้อมเลขพัสดุทุกออเดอร์</span>
+            <Link to="/privacy" className="underline-offset-4 hover:text-ink hover:underline">
+              นโยบายความเป็นส่วนตัว
+            </Link>
             {meta?.contactUrl && (
               <a
                 href={meta.contactUrl}
